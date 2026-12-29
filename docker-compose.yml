@@ -7,8 +7,10 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
     volumes:
       - pg_data:/var/lib/postgresql/data
+    # Loopback only: neither service authenticates remote clients adequately,
+    # and both hold health data.
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
@@ -32,20 +34,21 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       PORT: 8000
+      APP_TIMEZONE: ${APP_TIMEZONE:-America/Sao_Paulo}
     depends_on:
       postgres:
         condition: service_healthy
       db-seed:
         condition: service_completed_successfully
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     restart: unless-stopped
     healthcheck:
       test:
         - CMD
         - python
         - -c
-        - "import socket,sys; s=socket.socket(); s.settimeout(2); s.connect(('127.0.0.1',8000))"
+        - "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"
       interval: 5s
       timeout: 3s
       retries: 10
