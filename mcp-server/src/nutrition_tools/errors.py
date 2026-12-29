@@ -51,6 +51,17 @@ class PermanentDBError(ToolError):
         super().__init__(message)
 
 
+class NotFoundError(ToolError):
+    code = "not_found"
+
+
+class ProfileNotFoundError(ToolError):
+    code = "profile_not_found"
+
+    def __init__(self, message: str = "user has no profile; run onboarding first") -> None:
+        super().__init__(message)
+
+
 def classify(exc: BaseException) -> ToolError | None:
     if isinstance(exc, ValueError):
         return ValidationError(str(exc))
@@ -68,6 +79,8 @@ def mcp_safe(func: F) -> F:
     def wrapper(*args: Any, **kwargs: Any) -> Any:
         try:
             return func(*args, **kwargs)
+        except ToolError:
+            raise  # already classified by the domain; an expected outcome, not a crash
         except Exception as exc:
             logger.exception("tool %s failed", func.__name__)
             wrapped = classify(exc)

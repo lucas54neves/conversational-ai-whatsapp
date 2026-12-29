@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- Source of demo.png. Render at 1200x760, deviceScaleFactor 2. The figures are
+     what the MCP tools return for these inputs against the bundled TACO table. -->
+<html lang="pt-BR"><meta charset="utf-8"><title>Demo</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:1200px;height:760px;background:#10231c;color:#e9f2ec;font:17px/1.42 "Inter","DejaVu Sans",system-ui,sans-serif;display:grid;grid-template-columns:560px 1fr;gap:36px;padding:32px 36px}
+.chat{background:#f3efe6;border-radius:22px;padding:22px 20px;color:#1c2a24;display:flex;flex-direction:column;gap:11px;justify-content:space-between}
+.m{max-width:86%;padding:10px 14px;border-radius:14px;white-space:pre-line}
+.u{align-self:flex-end;background:#cfeccb;border-bottom-right-radius:4px}
+.a{align-self:flex-start;background:#fff;border-bottom-left-radius:4px}
+.t{display:flex;flex-direction:column;justify-content:space-between;font:15px/1.5 "DejaVu Sans Mono",monospace;padding:6px 0}
+.c{border-left:3px solid #4f9d78;padding:1px 0 1px 16px}
+.f{color:#ffd479}.k{color:#9fb8ab}.v{color:#a6e3bf}
+</style>
+<div class="chat">
+<div class="m u">almocei 150g de arroz branco, 100g de feijao carioca e 120g de frnago grelhado</div>
+<div class="m a">Confirmado:
+• Arroz branco cozido (150g): 192 kcal
+• Feijão carioca cozido (100g): 76 kcal
+• Peito de frango grelhado (120g): 191 kcal
+<b>Total: 460 kcal.</b> Confirma?</div>
+<div class="m u">sim</div>
+<div class="m a">Salvo! Hoje: 460 / 1.836 kcal (25%)</div>
+<div class="m u">na verdade foram 200g de arroz</div>
+<div class="m a">Corrigi: arroz de 192 para 257 kcal.
+
+Hoje:
+Calorias: 524 / 1.836 kcal (29%)
+Proteína: 48 / 138g (35%)
+Carboidrato: 70 / 184g (38%)
+Gordura: 4 / 61g (7%)</div>
+</div>
+<div class="t">
+<div class="c"><span class="f">search_food</span>("arroz branco")<br><span class="k">exact</span> <span class="v">Arroz, tipo 1, cozido</span></div>
+<div class="c"><span class="f">search_food</span>("feijao carioca")<br><span class="k">exact</span> <span class="v">Feijão, carioca, cozido</span></div>
+<div class="c"><span class="f">search_food</span>("frnago grelhado")<br><span class="k">fuzzy</span> <span class="v">Frango, peito, sem pele, grelhado</span></div>
+<div class="c"><span class="f">save_meals</span>(phone, items=[3])<br><span class="k">1 transaction</span> <span class="v">459.84 kcal</span></div>
+<div class="c"><span class="f">list_meals</span>(phone)<br><span class="v">3 meals</span></div>
+<div class="c"><span class="f">update_meal</span>(phone, meal_id, 200)<br><span class="v">192.39 → 256.52 kcal</span></div>
+<div class="c"><span class="f">get_daily_summary</span>(phone)<br><span class="v">523.97 / 1836 kcal · 28.5%</span></div>
+</div></html>

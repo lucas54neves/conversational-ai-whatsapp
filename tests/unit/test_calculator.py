@@ -1,3 +1,4 @@
+import pytest
 from nutrition_tools.calculator import calculate_targets
 
 
@@ -31,3 +32,17 @@ def test_macro_split_sums_to_total_calories():
         targets["target_protein"] * 4 + targets["target_carbs"] * 4 + targets["target_fat"] * 9
     )
     assert abs(macro_kcal - targets["target_calories"]) < 1.0
+
+
+@pytest.mark.parametrize(
+    ("profile", "expected"),
+    [
+        # TDEE 1262: a 300 kcal deficit would land at 962.
+        ((50, 155, 58, "F", "lose"), 1200),
+        # TDEE 1052: already below the floor, so no deficit and no surplus either.
+        ((45, 150, 70, "F", "lose"), 1051.8),
+        ((60, 165, 60, "M", "lose"), 1500),
+    ],
+)
+def test_deficit_never_goes_below_safe_floor(profile, expected):
+    assert calculate_targets(*profile)["target_calories"] == pytest.approx(expected)

@@ -35,6 +35,7 @@ fi
 
 run_check "docker compose ps"         docker compose ps
 run_check "MCP TCP probe (localhost:8000)" wait_for_tcp localhost 8000 5
+run_check "MCP server and database (/healthz)" curl -fsS -o /dev/null --max-time 5 http://localhost:8000/healthz
 
 if command_exists omni && command_exists jq; then
     # Existence check only — `omni providers test` does an HTTP probe that does

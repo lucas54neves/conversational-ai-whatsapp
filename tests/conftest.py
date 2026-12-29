@@ -16,7 +16,6 @@ import psycopg2
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-MIGRATION_SQL = REPO_ROOT / "db" / "migrations" / "001_init.sql"
 SEED_SCRIPT = REPO_ROOT / "db" / "seed" / "seed.py"
 
 
@@ -36,6 +35,13 @@ def _has_integration_items(session) -> bool:
     )
 
 
+def _load_seed_module():
+    spec = importlib.util.spec_from_file_location("seed_loader", SEED_SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 @pytest.fixture(scope="session")
 def db_url(request) -> str:
     if not _has_integration_items(request.session):
@@ -52,9 +58,7 @@ def db_url(request) -> str:
         url = url.replace("postgresql+psycopg2://", "postgresql://", 1)
 
     conn = psycopg2.connect(url)
-    with conn.cursor() as cur:
-        cur.execute(MIGRATION_SQL.read_text())
-    conn.commit()
+    _load_seed_module().run_migrations(conn)
     conn.close()
 
     os.environ["DATABASE_URL"] = url
@@ -66,7 +70,4 @@ def db_url(request) -> str:
 
 @pytest.fixture(scope="session")
 def seed_module(db_url):
-    spec = importlib.util.spec_from_file_location("seed_loader", SEED_SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return _load_seed_module()

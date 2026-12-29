@@ -4,15 +4,19 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nutrition-tools"
-version = "0.2.0"
+version = "0.3.0"
 requires-python = ">=3.11"
 dependencies = [
-    "mcp[cli]>=1.0.0",
+    # 2.x removed `mcp.server.fastmcp`; without the cap a fresh build cannot start.
+    "mcp[cli]>=1.30,<2",
     "psycopg2-binary>=2.9.0",
+    # Zone data for APP_TIMEZONE on images that ship without it.
+    "tzdata",
 ]
 
 [project.scripts]
 nutrition-tools = "nutrition_tools.server:main"
+nutrition-demo = "nutrition_tools.demo:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
