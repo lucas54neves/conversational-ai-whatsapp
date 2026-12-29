@@ -2,15 +2,45 @@ name: tests
 
 on: [push, pull_request]
 
+permissions:
+  contents: read
+
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/ruff-action@v3
+        with:
+          version: "0.15.12"  # keep in sync with .pre-commit-config.yaml
+          args: check mcp-server db tests
+      - run: ruff format --check mcp-server db tests
+      # SC2164: common.sh already sets `errexit`, which shellcheck does not see.
+      - run: shellcheck --severity=warning --exclude=SC2164 --external-sources scripts/*.sh scripts/lib/*.sh
+
   pytest:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: ${{ matrix.python-version }}
           cache: pip
       - run: pip cache remove 'nutrition_tools*' || true
       - run: pip install -e .[test]
-      - run: pytest -v
+      - run: pytest -v --cov --cov-fail-under=90
+
+  # Builds the images users actually run and drives them as an MCP client.
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env
+      - run: docker compose up -d --build --wait mcp-server
+      - run: docker compose exec -T mcp-server nutrition-demo
+      - if: failure()
+        run: docker compose logs
