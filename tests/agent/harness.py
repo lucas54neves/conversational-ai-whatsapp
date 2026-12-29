@@ -10,6 +10,7 @@ configuration tracks production without manual sync.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 from collections.abc import Callable
@@ -18,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from nutrition_tools import tools as _tools
+from nutrition_tools import server
 from nutrition_tools.errors import ToolError
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -45,124 +46,22 @@ def load_model_name() -> str:
     return _MODEL_ALIASES.get(raw, raw)
 
 
-def _call_get_daily_summary(phone: str, date: str | None = None) -> dict | None:
-    return _tools.get_daily_summary(phone, date)
+def _load_tools() -> tuple[dict[str, Callable[..., Any]], list[dict]]:
+    """Read tools from the production MCP server so tests cannot drift from it.
+
+    The callables are the `@mcp_safe`-wrapped functions, hence errors reach
+    the model classified exactly as they do in production.
+    """
+    listed = asyncio.run(server.mcp.list_tools())
+    registry = {tool.name: getattr(server, tool.name) for tool in listed}
+    schemas = [
+        {"name": tool.name, "description": tool.description, "input_schema": tool.inputSchema}
+        for tool in listed
+    ]
+    return registry, schemas
 
 
-TOOL_REGISTRY: dict[str, Callable[..., Any]] = {
-    "search_food": _tools.search_food,
-    "save_user_profile": _tools.save_user_profile,
-    "get_user_profile": _tools.get_user_profile,
-    "save_meals": _tools.save_meals,
-    "get_daily_summary": _call_get_daily_summary,
-    "get_weekly_history": _tools.get_weekly_history,
-}
-
-
-TOOL_SCHEMAS: list[dict] = [
-    {
-        "name": "search_food",
-        "description": (
-            "Search for foods in the TACO Brazilian food database. "
-            "Returns up to 5 candidates with name and macros per 100g. "
-            "Use the returned food id when calling save_meals."
-        ),
-        "input_schema": {
-            "type": "object",
-            "properties": {"query": {"type": "string"}},
-            "required": ["query"],
-        },
-    },
-    {
-        "name": "save_user_profile",
-        "description": (
-            "Save or update a user profile and calculate daily macro targets. "
-            "sex must be 'M' or 'F'. goal must be 'lose', 'maintain', or 'gain'. "
-            "Targets are calculated via Mifflin-St Jeor with sedentary activity factor (x1.2)."
-        ),
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "phone": {"type": "string"},
-                "weight_kg": {"type": "number"},
-                "height_cm": {"type": "integer"},
-                "age": {"type": "integer"},
-                "sex": {"type": "string", "enum": ["M", "F"]},
-                "goal": {"type": "string", "enum": ["lose", "maintain", "gain"]},
-            },
-            "required": ["phone", "weight_kg", "height_cm", "age", "sex", "goal"],
-        },
-    },
-    {
-        "name": "get_user_profile",
-        "description": (
-            "Retrieve a user profile and daily targets. "
-            "Returns null when the user has no profile — must trigger onboarding."
-        ),
-        "input_schema": {
-            "type": "object",
-            "properties": {"phone": {"type": "string"}},
-            "required": ["phone"],
-        },
-    },
-    {
-        "name": "save_meals",
-        "description": (
-            "Log one or more meals atomically. "
-            "Each item: {food_name, taco_food_id, quantity_g}. "
-            "All inserts share a single transaction; "
-            "if any food id is invalid nothing is committed. "
-            "Only call this after the user has confirmed the meal summary."
-        ),
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "phone": {"type": "string"},
-                "items": {
-                    "type": "array",
-                    "items": {
-                        "type": "object",
-                        "properties": {
-                            "food_name": {"type": "string"},
-                            "taco_food_id": {"type": "integer"},
-                            "quantity_g": {"type": "number"},
-                        },
-                        "required": ["food_name", "taco_food_id", "quantity_g"],
-                    },
-                },
-            },
-            "required": ["phone", "items"],
-        },
-    },
-    {
-        "name": "get_daily_summary",
-        "description": (
-            "Get a user's daily meal totals vs. targets. "
-            "date format: YYYY-MM-DD. Defaults to today when omitted. "
-            "Returns null when the user has no profile."
-        ),
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "phone": {"type": "string"},
-                "date": {"type": "string"},
-            },
-            "required": ["phone"],
-        },
-    },
-    {
-        "name": "get_weekly_history",
-        "description": (
-            "Get the last 7 days of daily summaries for a user. "
-            "Returns null when the user has no profile."
-        ),
-        "input_schema": {
-            "type": "object",
-            "properties": {"phone": {"type": "string"}},
-            "required": ["phone"],
-        },
-    },
-]
+TOOL_REGISTRY, TOOL_SCHEMAS = _load_tools()
 
 
 def _canonicalize(args: dict) -> dict:

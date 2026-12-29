@@ -1,3 +1,13 @@
+"""Daily targets from a user profile (Mifflin-St Jeor)."""
+
+SEDENTARY_FACTOR = 1.2
+GOAL_ADJUSTMENT_KCAL = {"lose": -300, "maintain": 0, "gain": 300}
+
+# Commonly cited minimum intake without medical supervision. A deficit never
+# pushes the target below it.
+MIN_DEFICIT_KCAL = {"F": 1200, "M": 1500}
+
+
 def calculate_targets(
     weight_kg: float,
     height_cm: int,
@@ -5,23 +15,16 @@ def calculate_targets(
     sex: str,
     goal: str,
 ) -> dict:
-    if sex == "M":
-        bmr = 10 * weight_kg + 6.25 * height_cm - 5 * age + 5
-    else:
-        bmr = 10 * weight_kg + 6.25 * height_cm - 5 * age - 161
-
-    tdee = bmr * 1.2
-
-    adjustments = {"lose": -300, "maintain": 0, "gain": 300}
-    target_calories = tdee + adjustments[goal]
-
-    target_protein = (target_calories * 0.30) / 4
-    target_carbs = (target_calories * 0.40) / 4
-    target_fat = (target_calories * 0.30) / 9
+    bmr = 10 * weight_kg + 6.25 * height_cm - 5 * age + (5 if sex == "M" else -161)
+    tdee = bmr * SEDENTARY_FACTOR
+    calories = tdee + GOAL_ADJUSTMENT_KCAL[goal]
+    if goal == "lose":
+        # Someone who already burns less than the floor gets maintenance, not a surplus.
+        calories = max(calories, min(tdee, MIN_DEFICIT_KCAL[sex]))
 
     return {
-        "target_calories": round(target_calories, 2),
-        "target_protein": round(target_protein, 2),
-        "target_carbs": round(target_carbs, 2),
-        "target_fat": round(target_fat, 2),
+        "target_calories": round(calories, 2),
+        "target_protein": round(calories * 0.30 / 4, 2),
+        "target_carbs": round(calories * 0.40 / 4, 2),
+        "target_fat": round(calories * 0.30 / 9, 2),
     }

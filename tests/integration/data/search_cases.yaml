@@ -1,0 +1,90 @@
+# Relevance set for `search_food`, run against the full TACO table.
+#
+#   query:  what a WhatsApp user (or the agent on their behalf) would type
+#   expect: case-insensitive regex a relevant TACO name must match
+#   none:   true when TACO has no such food and nothing must be returned
+#
+# Add a case whenever a real user query returns the wrong food.
+
+# --- everyday staples, no qualifier: the edible form must win over raw ---
+- {query: "arroz", expect: "^Arroz, .*cozido"}
+- {query: "arroz branco", expect: "^Arroz, tipo [12], cozido"}
+- {query: "arroz integral", expect: "^Arroz, integral, cozido"}
+- {query: "feijão", expect: "^Feijão, .*cozido"}
+- {query: "feijão preto", expect: "^Feijão, preto, cozido"}
+- {query: "feijão carioca", expect: "^Feijão, carioca, cozido"}
+- {query: "frango", expect: "^Frango, (?!coração|fígado).*(assad|cozid|grelhad)"}
+- {query: "frango grelhado", expect: "^Frango, peito, sem pele, grelhado"}
+- {query: "peito de frango grelhado", expect: "^Frango, peito, sem pele, grelhado"}
+- {query: "picanha", expect: "picanha, .*grelhada"}
+- {query: "picanha sem gordura", expect: "picanha, sem gordura, grelhada"}
+- {query: "carne moída", expect: "moído, cozido"}
+- {query: "batata doce", expect: "^Batata, doce, cozida"}
+- {query: "batata frita", expect: "^Batata, inglesa, frita"}
+- {query: "mandioca", expect: "^Mandioca, cozida"}
+- {query: "café", expect: "^Café, infusão"}
+- {query: "banana", expect: "^Banana, .*crua"}
+- {query: "maçã", expect: "^Maçã, "}
+- {query: "manteiga", expect: "^Manteiga, "}
+- {query: "tomate", expect: "^Tomate, (com semente|salada)"}
+- {query: "salmão grelhado", expect: "^Salmão, .*grelhado"}
+
+- {query: "laranja", expect: "^Laranja, .*crua"}
+- {query: "suco de laranja", expect: "^Laranja, .*suco"}
+- {query: "uva", expect: "^Uva, .*crua"}
+- {query: "mamão", expect: "^Mamão, .*cru"}
+- {query: "coxa de frango", expect: "^Frango, coxa, .*(assada|cozida)"}
+- {query: "lentilha", expect: "^Lentilha, cozida"}
+- {query: "cenoura", expect: "^Cenoura, cozida"}
+- {query: "queijo minas", expect: "^Queijo, minas"}
+
+# --- explicit raw must be honored ---
+- {query: "arroz cru", expect: "^Arroz, .*cru"}
+- {query: "peito de frango cru", expect: "^Frango, peito, .*cru"}
+
+# --- missing accents, plurals, gender ---
+- {query: "feijao", expect: "^Feijão, .*cozido"}
+- {query: "feijao carioca", expect: "^Feijão, carioca, cozido"}
+- {query: "pao frances", expect: "^Pão, trigo, francês"}
+- {query: "pao de queijo", expect: "^Pão, de queijo, assado"}
+- {query: "figado", expect: "fígado, grelhado"}
+- {query: "hamburguer", expect: "^Hambúrguer, bovino, grelhado"}
+- {query: "pao integral", expect: "^Pão, trigo, forma, integral"}
+- {query: "maca", expect: "^Maçã, "}
+- {query: "brocolis", expect: "^Brócolis"}
+- {query: "linguica", expect: "^Lingüiça, .*(frita|grelhada)"}
+- {query: "linguiça", expect: "^Lingüiça, .*(frita|grelhada)"}
+- {query: "ovo cozido", expect: "^Ovo, de galinha, inteiro, cozido"}
+- {query: "ovos cozidos", expect: "^Ovo, de galinha, inteiro, cozido"}
+- {query: "ovo frito", expect: "^Ovo, de galinha, inteiro, frito"}
+- {query: "ovos", expect: "^Ovo, de galinha, inteiro"}
+- {query: "bananas", expect: "^Banana, .*crua"}
+
+# --- names TACO spells differently ---
+- {query: "mussarela", expect: "^Queijo, mozarela"}
+- {query: "queijo muçarela", expect: "^Queijo, mozarela"}
+- {query: "coca cola", expect: "^Refrigerante, tipo cola"}
+- {query: "guaraná", expect: "^Refrigerante, tipo guaraná"}
+- {query: "aipim", expect: "^Mandioca, cozida"}
+- {query: "macaxeira frita", expect: "^Mandioca, frita"}
+- {query: "strogonoff de frango", expect: "^Estrogonofe de frango"}
+- {query: "pão de sal", expect: "^Pão, trigo, francês"}
+- {query: "bacon", expect: "^Toucinho, |^Bacon"}
+- {query: "miojo", expect: "^Macarrão, instantâneo"}
+- {query: "tofu", expect: "tofu"}
+
+# --- typos ---
+- {query: "frnago grelhado", expect: "^Frango, peito, sem pele, grelhado"}
+- {query: "aroz integral", expect: "^Arroz, integral, cozido"}
+- {query: "brocolos", expect: "^Brócolis"}
+- {query: "macarao", expect: "^Macarrão"}
+- {query: "abacachi", expect: "^Abacaxi"}
+
+# --- not in TACO ---
+- {query: "sushi", none: true}
+- {query: "whey protein", none: true}
+- {query: "kombucha", none: true}
+- {query: "cachaça", none: true}
+- {query: "tilápia", none: true}
+- {query: "pizza", none: true}
+- {query: "nutella", none: true}

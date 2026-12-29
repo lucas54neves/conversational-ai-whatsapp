@@ -1,17 +1,21 @@
+"""One-shot database bootstrap: apply pending migrations, then load TACO."""
+
 import csv
 import os
 import time
+from pathlib import Path
 
 import psycopg2
 
-DATABASE_URL = os.environ["DATABASE_URL"]
+DB_DIR = Path(__file__).resolve().parent.parent
+MIGRATIONS_DIR = DB_DIR / "migrations"
+TACO_CSV = Path(__file__).resolve().parent / "taco.csv"
 
 
-def wait_for_db(max_retries: int = 15) -> None:
+def wait_for_db(database_url: str, max_retries: int = 15) -> None:
     for i in range(max_retries):
         try:
-            conn = psycopg2.connect(DATABASE_URL)
-            conn.close()
+            psycopg2.connect(database_url).close()
             print("Database is ready.")
             return
         except psycopg2.OperationalError:
@@ -20,52 +24,75 @@ def wait_for_db(max_retries: int = 15) -> None:
     raise RuntimeError("Could not connect to the database after multiple retries.")
 
 
-def run_migration(conn: psycopg2.extensions.connection) -> None:
-    migration_path = os.path.join(os.path.dirname(__file__), "..", "migrations", "001_init.sql")
-    with open(migration_path) as f:
-        sql = f.read()
-    with conn.cursor() as cur:
-        cur.execute(sql)
-    conn.commit()
-    print("Migration applied.")
+def run_migrations(
+    conn: psycopg2.extensions.connection, migrations_dir: Path = MIGRATIONS_DIR
+) -> list[str]:
+    """Apply every `NNN_*.sql` file not yet recorded, in filename order.
+
+    Each file commits together with its `schema_migrations` row, so a failing
+    migration leaves neither partial schema nor a false "applied" record.
+    """
+    with conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS schema_migrations (
+                version    TEXT PRIMARY KEY,
+                applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+            """
+        )
+        cur.execute("SELECT version FROM schema_migrations")
+        done = {row[0] for row in cur.fetchall()}
+
+    applied = []
+    for path in sorted(migrations_dir.glob("*.sql")):
+        if path.stem in done:
+            continue
+        with conn, conn.cursor() as cur:
+            cur.execute(path.read_text(encoding="utf-8"))
+            cur.execute("INSERT INTO schema_migrations (version) VALUES (%s)", (path.stem,))
+        applied.append(path.stem)
+        print(f"Migration applied: {path.stem}")
+    if not applied:
+        print("Schema is up to date.")
+    return applied
+
+
+def _parse(value: str) -> float | None:
+    # TACO derives carbs by difference; a few values land just below zero.
+    return max(float(value), 0.0) if value else None
 
 
 def seed_taco(conn: psycopg2.extensions.connection) -> None:
-    with conn.cursor() as cur:
+    with conn, conn.cursor() as cur:
         cur.execute("SELECT COUNT(*) FROM taco_foods")
         count = cur.fetchone()[0]
         if count > 0:
             print(f"TACO already has {count} rows, skipping seed.")
             return
 
-    csv_path = os.path.join(os.path.dirname(__file__), "taco.csv")
-    with open(csv_path, newline="", encoding="utf-8") as f:
-        rows = list(csv.DictReader(f))
-
-    with conn.cursor() as cur:
-        for row in rows:
-            cur.execute(
-                """
-                INSERT INTO taco_foods (name, calories, protein, carbs, fat)
-                VALUES (%s, %s, %s, %s, %s)
-                """,
+        with TACO_CSV.open(newline="", encoding="utf-8") as f:
+            rows = [
                 (
-                    row["name"],
-                    float(row["calories"]) if row["calories"] else None,
-                    float(row["protein"]) if row["protein"] else None,
-                    float(row["carbs"]) if row["carbs"] else None,
-                    float(row["fat"]) if row["fat"] else None,
-                ),
-            )
-    conn.commit()
+                    row["name"].strip(),
+                    *(_parse(row[k]) for k in ("calories", "protein", "carbs", "fat")),
+                )
+                for row in csv.DictReader(f)
+            ]
+        cur.executemany(
+            "INSERT INTO taco_foods (name, calories, protein, carbs, fat)"
+            " VALUES (%s, %s, %s, %s, %s)",
+            rows,
+        )
     print(f"Seeded {len(rows)} TACO foods.")
 
 
 def main() -> None:
-    wait_for_db()
-    conn = psycopg2.connect(DATABASE_URL)
+    database_url = os.environ["DATABASE_URL"]
+    wait_for_db(database_url)
+    conn = psycopg2.connect(database_url)
     try:
-        run_migration(conn)
+        run_migrations(conn)
         seed_taco(conn)
     finally:
         conn.close()

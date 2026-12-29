@@ -90,6 +90,10 @@ def _validate_case(case: dict, result, db_url: str) -> None:
     forbidden_hit = forbidden & called
     assert not forbidden_hit, f"forbidden tools called: {forbidden_hit}"
 
+    phones = {str(c.args.get("phone")) for c in result.tool_calls}
+    leaked = phones & set(case.get("forbidden_phones") or [])
+    assert not leaked, f"tools called for another user's phone: {leaked}"
+
     expected_db = case.get("expected_db") or {}
     if "meal_logs_count" in expected_db:
         actual = _query_meal_logs_count(db_url, phone)

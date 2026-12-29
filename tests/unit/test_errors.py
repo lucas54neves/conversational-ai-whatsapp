@@ -5,6 +5,7 @@ import psycopg2.pool
 import pytest
 from nutrition_tools.errors import (
     PermanentDBError,
+    ProfileNotFoundError,
     TransientDBError,
     ValidationError,
     classify,
@@ -86,3 +87,13 @@ def test_str_format_matches_wire_payload():
     assert str(ValidationError("x")) == "validation_error: x"
     assert str(TransientDBError()) == "transient_db_error: database temporarily unavailable"
     assert str(PermanentDBError()) == "permanent_db_error: database operation failed"
+
+
+def test_mcp_safe_passes_domain_errors_through_without_logging(caplog):
+    @mcp_safe
+    def missing():
+        raise ProfileNotFoundError()
+
+    with pytest.raises(ProfileNotFoundError):
+        missing()
+    assert caplog.records == []

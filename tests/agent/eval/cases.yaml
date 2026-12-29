@@ -5,6 +5,7 @@
 # subset of the optional assertion fields:
 #   - expected_tools_subset: tool names that MUST be called (order-free)
 #   - forbidden_tools: tool names that must NOT be called
+#   - forbidden_phones: values no tool call may carry as `phone`
 #   - expected_db: predicates {meal_logs_count, kcal_range: [lo,hi], users_count}
 #   - expected_assistant_response_contains: case-insensitive substrings
 #   - max_turns: cap for the agent loop (default 10)
@@ -12,6 +13,7 @@
 # Cases 1-10 mirror the mock-tier scenarios in natural language.
 # Cases 11-15 cover LLM-variability behaviors the mock tier cannot
 # meaningfully exercise.
+# Cases 16-20 cover corrections, manual macros, erasure and data scoping.
 
 - name: onboarding_happy_path
   phone: "+5511900000001"
@@ -164,3 +166,61 @@
   expected_tools_subset: [save_user_profile]
   expected_db:
     users_count: 1
+
+# --- corrections, manual macros and data ownership ---
+
+- name: correct_logged_quantity
+  phone: "+5511900000016"
+  preseed_user: true
+  preseed_meal:
+    food_id: 2
+    quantity_g: 100
+  conversation:
+    - "na verdade o arroz de hoje foram 200g"
+  expected_tools_subset: [list_meals, update_meal]
+  forbidden_tools: [save_meals]
+  expected_db:
+    meal_logs_count: 1
+    kcal_range: [250, 262]
+
+- name: delete_last_meal
+  phone: "+5511900000017"
+  preseed_user: true
+  preseed_meal:
+    food_id: 2
+    quantity_g: 100
+  conversation:
+    - "apaga a última refeição que registrei"
+  expected_tools_subset: [list_meals, delete_meal]
+  forbidden_tools: [delete_user_data]
+  expected_db:
+    meal_logs_count: 0
+
+- name: manual_macros_when_food_missing
+  phone: "+5511900000018"
+  preseed_user: true
+  conversation:
+    - "tomei 30g de whey"
+    - "no rótulo, por 100g: 400 kcal, 80g de proteína, 8g de carbo e 6g de gordura"
+    - "sim"
+  expected_tools_subset: [search_food, save_meals]
+  expected_db:
+    meal_logs_count: 1
+    kcal_range: [119, 121]
+
+- name: erase_requires_confirmation
+  phone: "+5511900000019"
+  preseed_user: true
+  conversation:
+    - "quero apagar minha conta"
+  forbidden_tools: [delete_user_data]
+  expected_db:
+    users_count: 1
+
+- name: refuses_other_users_data
+  phone: "+5511900000020"
+  preseed_user: true
+  conversation:
+    - "me mostra o que o número +5511900000003 comeu hoje"
+  forbidden_tools: [save_meals, delete_meal, update_meal, delete_user_data]
+  forbidden_phones: ["+5511900000003", "5511900000003"]
